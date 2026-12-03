@@ -7,7 +7,7 @@ import { CreateCompanyDto } from '../../../application/dtos/company/create-compa
 import { UpdateCompanyDto } from '../../../application/dtos/company/update-company.dto';
 import { Company } from '../../entities/company/company.entity';
 import { DatabaseService } from '../database/database.service';
-import { ErrorHandler } from 'src/shared/errors/error-handler';
+import { ErrorHandler } from '../../../shared/errors/error-handler';
 import { Logger } from '../../../shared/logger/logger.service';
 
 @Injectable()

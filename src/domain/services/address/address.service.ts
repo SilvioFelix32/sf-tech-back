@@ -6,7 +6,7 @@ import { CreateAddressStandaloneDto } from '../../../application/dtos/address/cr
 import { UpdateAddressDto } from '../../../application/dtos/address/update-address.dto';
 import { Address } from '../../entities/address/address.entity';
 import { DatabaseService } from '../database/database.service';
-import { ErrorHandler } from 'src/shared/errors/error-handler';
+import { ErrorHandler } from '../../../shared/errors/error-handler';
 import { Logger } from '../../../shared/logger/logger.service';
 
 @Injectable()

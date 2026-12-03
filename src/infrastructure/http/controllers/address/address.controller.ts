@@ -7,7 +7,7 @@ import {
   Patch,
   Delete,
 } from '@nestjs/common';
-import { IsPublic } from 'src/infrastructure/security/auth/decorators/is-public.decorator';
+import { IsPublic } from '../../../security/auth/decorators/is-public.decorator';
 import { CreateAddressStandaloneDto } from '../../../../application/dtos/address/create-address-standalone.dto';
 import { UpdateAddressDto } from '../../../../application/dtos/address/update-address.dto';
 import { AddressService } from '../../../../domain/services/address/address.service';

@@ -6,7 +6,7 @@ import {
   Param,
   Patch,
 } from '@nestjs/common';
-import { IsPublic } from 'src/infrastructure/security/auth/decorators/is-public.decorator';
+import { IsPublic } from '../../../security/auth/decorators/is-public.decorator';
 import { CreateSfTechUserDto } from '../../../../application/dtos/sftech-user/create-sftech-user.dto';
 import { UpdateSfTechUserDto } from '../../../../application/dtos/sftech-user/update-sftech-user.dto';
 import { SfTechUserService } from '../../../../domain/services/sftech-user/sftech-user.service';

@@ -6,8 +6,8 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
-import { ErrorHandler } from 'src/shared/errors/error-handler';
-import { Logger } from 'src/shared/logger/logger.service';
+import { ErrorHandler } from '../../../../shared/errors/error-handler';
+import { Logger } from '../../../../shared/logger/logger.service';
 import { IS_PUBLIC_KEY } from '../decorators/is-public.decorator';
 import { JwtStrategy } from '../strategies/jwt.strategy';
 

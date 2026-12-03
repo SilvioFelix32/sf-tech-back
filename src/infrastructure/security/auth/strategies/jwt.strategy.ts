@@ -1,6 +1,6 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { CacheService } from 'src/domain/services/cache/cache.service';
-import { environment } from 'src/shared/config/env';
+import { CacheService } from '../../../../domain/services/cache/cache.service';
+import { environment } from '../../../../shared/config/env';
 import {
   decodeProtectedHeader,
   jwtVerify,
@@ -8,7 +8,7 @@ import {
   type JWK,
   type JSONWebKeySet,
 } from 'jose';
-import { Logger } from 'src/shared/logger/logger.service';
+import { Logger } from '../../../../shared/logger/logger.service';
 
 import axios from 'axios';
 

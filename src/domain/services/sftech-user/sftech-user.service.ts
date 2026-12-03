@@ -7,7 +7,7 @@ import { CreateSfTechUserDto } from '../../../application/dtos/sftech-user/creat
 import { UpdateSfTechUserDto } from '../../../application/dtos/sftech-user/update-sftech-user.dto';
 import { SfTechUser } from '../../entities/sftech-user/sftech-user.entity';
 import { DatabaseService } from '../database/database.service';
-import { ErrorHandler } from 'src/shared/errors/error-handler';
+import { ErrorHandler } from '../../../shared/errors/error-handler';
 import { Logger } from '../../../shared/logger/logger.service';
 
 @Injectable()

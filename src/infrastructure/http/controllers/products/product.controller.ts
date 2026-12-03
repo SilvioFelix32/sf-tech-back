@@ -14,7 +14,7 @@ import { UpdateProductDto } from '../../../../application/dtos/products/update-p
 import { Product } from '../../../../domain/entities/products/product.entity';
 import { ProductService } from '../../../../domain/services/products/product.service';
 import type { IQueryPaginate } from '../../../../shared/paginator/i-query-paginate';
-import { IsPublic } from 'src/infrastructure/security/auth/decorators/is-public.decorator';
+import { IsPublic } from '../../../security/auth/decorators/is-public.decorator';
 import type { IHeaders } from '../../../types/IHeaders';
 
 @Controller('products')

@@ -1,6 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { IsPublic } from 'src/infrastructure/security/auth/decorators/is-public.decorator';
+import { IsPublic } from '../../security/auth/decorators/is-public.decorator';
 
 @ApiTags('Health Check')
 @Controller('health-check')
