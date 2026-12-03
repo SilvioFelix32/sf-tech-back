@@ -3,41 +3,33 @@ import { ProductService } from '../../../../src/domain/services/products/product
 import {
   NotFoundException,
   InternalServerErrorException,
+  BadRequestException,
 } from '@nestjs/common';
 import { Product, ProductCategory, StockLevel } from '@prisma/client';
 import { TestData } from '../../../helpers/test-data';
-import { CategoryService } from '../../../../src/domain/services/categories/category.service';
 import { CreateProductDto } from '../../../../src/application/dtos/products/create-product.dto';
 import { UpdateProductDto } from '../../../../src/application/dtos/products/update-product.dto';
-import { IProductResponse } from '../../../../src/infrastructure/types/product-response';
-import { DatabaseService } from '../../../../src/domain/services/database/database.service';
+import { IProductResponse } from '../../../../src/domain/contracts/products/product-response.contract';
 import { ErrorHandler } from '../../../../src/shared/errors/error-handler';
 import { CacheService } from '../../../../src/domain/services/cache/cache.service';
 import { Logger } from '../../../../src/shared/logger/logger.service';
+import { PRODUCT_REPOSITORY } from '../../../../src/types/domain/interfaces/products/product-repository.interface';
 
-const mockDatabaseService = {
-  product: {
-    create: jest.fn(),
-    findMany: jest.fn(),
-    findUnique: jest.fn(),
-    update: jest.fn(),
-    delete: jest.fn(),
-    count: jest.fn(),
-  },
-  productCategory: {
-    findUnique: jest.fn(),
-  },
+const mockProductRepository = {
+  create: jest.fn(),
+  findMany: jest.fn(),
+  searchByTitle: jest.fn(),
+  findUnique: jest.fn(),
+  update: jest.fn(),
+  delete: jest.fn(),
+  count: jest.fn(),
+  categoryExists: jest.fn(),
 };
 
 const mockCacheService = {
   getCache: jest.fn(),
   setCache: jest.fn(),
   invalidateCache: jest.fn(),
-};
-
-const mockCategoryService = {
-  findAll: jest.fn(),
-  findUnique: jest.fn(),
 };
 
 const dbData = {
@@ -88,23 +80,22 @@ const mockLogger = {
 
 describe('ProductService', () => {
   let service: ProductService;
-  let databaseService: DatabaseService;
+  let productRepository: typeof mockProductRepository;
   let cacheService: CacheService;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ProductService,
-        { provide: DatabaseService, useValue: mockDatabaseService },
+        { provide: PRODUCT_REPOSITORY, useValue: mockProductRepository },
         { provide: CacheService, useValue: mockCacheService },
-        { provide: CategoryService, useValue: mockCategoryService },
         { provide: ErrorHandler, useValue: mockErrorHandler },
         { provide: Logger, useValue: mockLogger },
       ],
     }).compile();
 
     service = module.get<ProductService>(ProductService);
-    databaseService = module.get<DatabaseService>(DatabaseService);
+    productRepository = module.get(PRODUCT_REPOSITORY);
     cacheService = module.get<CacheService>(CacheService);
     jest.clearAllMocks();
   });
@@ -125,12 +116,8 @@ describe('ProductService', () => {
     } as Product;
 
     it('Should create a product', async () => {
-      jest
-        .spyOn(databaseService.productCategory, 'findUnique')
-        .mockResolvedValue({
-          category_id: createProductDto.category_id,
-        } as ProductCategory);
-      jest.spyOn(databaseService.product, 'create').mockResolvedValue(result);
+      jest.spyOn(productRepository, 'categoryExists').mockResolvedValue(true);
+      jest.spyOn(productRepository, 'create').mockResolvedValue(result);
       jest
         .spyOn(cacheService, 'invalidateCache')
         .mockResolvedValue(undefined);
@@ -145,14 +132,8 @@ describe('ProductService', () => {
     });
 
     it('Should throw an error if product creation fails', async () => {
-      jest
-        .spyOn(databaseService.productCategory, 'findUnique')
-        .mockResolvedValue({
-          category_id: createProductDto.category_id,
-        } as ProductCategory);
-      jest
-        .spyOn(databaseService.product, 'create')
-        .mockRejectedValue(new Error());
+      jest.spyOn(productRepository, 'categoryExists').mockResolvedValue(true);
+      jest.spyOn(productRepository, 'create').mockRejectedValue(new Error());
 
       mockErrorHandler.handle.mockImplementation((error) => {
         return error instanceof Error ? error : new Error(String(error));
@@ -168,14 +149,15 @@ describe('ProductService', () => {
 
     it('Should calculate stock_level from stock on create (OutOfStock, Low, Medium, High)', async () => {
       const category_id = TestData.uuid();
-      jest
-        .spyOn(databaseService.productCategory, 'findUnique')
-        .mockResolvedValue({ category_id } as ProductCategory);
+      jest.spyOn(productRepository, 'categoryExists').mockResolvedValue(true);
 
       const createCalls: { stock: number; stock_level: StockLevel }[] = [];
-      jest.spyOn(databaseService.product, 'create').mockImplementation((args: any) => {
-        createCalls.push({ stock: args.data.stock, stock_level: args.data.stock_level });
-        return Promise.resolve({ product_id: TestData.uuid(), ...args.data } as Product);
+      jest.spyOn(productRepository, 'create').mockImplementation((args: any) => {
+        createCalls.push({
+          stock: args.stock,
+          stock_level: args.stock_level,
+        });
+        return Promise.resolve({ product_id: TestData.uuid(), ...args } as Product);
       });
       jest.spyOn(cacheService, 'invalidateCache').mockResolvedValue(undefined);
 
@@ -185,7 +167,7 @@ describe('ProductService', () => {
         price: 100,
         stock: 0,
       } as CreateProductDto);
-      expect(createCalls[0].stock_level).toBe(StockLevel.OutOfStock);
+      expect(createCalls[0]?.stock_level).toBe(StockLevel.OutOfStock);
 
       await service.create(category_id, {
         category_id,
@@ -193,7 +175,7 @@ describe('ProductService', () => {
         price: 100,
         stock: 5,
       } as CreateProductDto);
-      expect(createCalls[1].stock_level).toBe(StockLevel.Low);
+      expect(createCalls[1]?.stock_level).toBe(StockLevel.Low);
 
       await service.create(category_id, {
         category_id,
@@ -201,7 +183,7 @@ describe('ProductService', () => {
         price: 100,
         stock: 30,
       } as CreateProductDto);
-      expect(createCalls[2].stock_level).toBe(StockLevel.Medium);
+      expect(createCalls[2]?.stock_level).toBe(StockLevel.Medium);
 
       await service.create(category_id, {
         category_id,
@@ -209,13 +191,11 @@ describe('ProductService', () => {
         price: 100,
         stock: 100,
       } as CreateProductDto);
-      expect(createCalls[3].stock_level).toBe(StockLevel.High);
+      expect(createCalls[3]?.stock_level).toBe(StockLevel.High);
     });
 
     it('Should throw an NotFoundException if product there is no category_id', async () => {
-      jest
-        .spyOn(databaseService.productCategory, 'findUnique')
-        .mockResolvedValue(null);
+      jest.spyOn(productRepository, 'categoryExists').mockResolvedValue(false);
       mockErrorHandler.handle.mockImplementation((error) => {
         return new NotFoundException(error);
       });
@@ -223,7 +203,13 @@ describe('ProductService', () => {
       await expect(
         service.create(createProductDto.category_id, createProductDto),
       ).rejects.toThrow(NotFoundException);
-      expect(databaseService.productCategory.findUnique).toHaveBeenCalledTimes(1);
+      expect(productRepository.categoryExists).toHaveBeenCalledTimes(1);
+    });
+
+    it('Should throw BadRequestException if category_id header is missing', async () => {
+      await expect(service.create(undefined, createProductDto)).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 
@@ -236,13 +222,13 @@ describe('ProductService', () => {
       jest
         .spyOn(cacheService, 'getCache')
         .mockResolvedValue(cachedDataWithTimestamp);
-      jest.spyOn(databaseService.product, 'count').mockResolvedValue(1);
+      jest.spyOn(productRepository, 'count').mockResolvedValue(1);
 
       const result = await service.findAll({ page: 1, limit: 10 });
 
       expect(result.message).toBe('Products retrieved from cache');
       expect(cacheService.getCache).toHaveBeenCalledWith('product');
-      expect(databaseService.product.count).toHaveBeenCalled();
+      expect(productRepository.count).toHaveBeenCalled();
     });
 
     it('Should return products from database if cache is out of sync', async () => {
@@ -253,9 +239,9 @@ describe('ProductService', () => {
       jest
         .spyOn(cacheService, 'getCache')
         .mockResolvedValue(cachedDataWithTimestamp);
-      jest.spyOn(databaseService.product, 'count').mockResolvedValue(5);
+      jest.spyOn(productRepository, 'count').mockResolvedValue(5);
       jest
-        .spyOn(databaseService.product, 'findMany')
+        .spyOn(productRepository, 'findMany')
         .mockResolvedValue(dbDataResponse.data as Product[]);
       jest.spyOn(cacheService, 'setCache').mockResolvedValue('Created');
 
@@ -264,14 +250,14 @@ describe('ProductService', () => {
       expect(result.message).toBe(
         'Products retrieved from database (cache refreshed)',
       );
-      expect(databaseService.product.count).toHaveBeenCalled();
-      expect(databaseService.product.findMany).toHaveBeenCalled();
+      expect(productRepository.count).toHaveBeenCalled();
+      expect(productRepository.findMany).toHaveBeenCalled();
     });
 
     it('Should return products from database if cache is not available', async () => {
       jest.spyOn(cacheService, 'getCache').mockResolvedValue(null);
       jest
-        .spyOn(databaseService.product, 'findMany')
+        .spyOn(productRepository, 'findMany')
         .mockResolvedValue(dbDataResponse.data as Product[]);
       jest.spyOn(cacheService, 'setCache').mockResolvedValue('Created');
 
@@ -286,11 +272,9 @@ describe('ProductService', () => {
       mockErrorHandler.handle.mockImplementation((error) => {
         return new InternalServerErrorException(error);
       });
-      jest
-        .spyOn(databaseService.product, 'findMany')
-        .mockRejectedValue(
-          new InternalServerErrorException('Error retrieving products'),
-        );
+      jest.spyOn(productRepository, 'findMany').mockRejectedValue(
+        new InternalServerErrorException('Error retrieving products'),
+      );
 
       await expect(service.findAll({ page: 1, limit: 10 })).rejects.toThrow(
         InternalServerErrorException,
@@ -302,7 +286,7 @@ describe('ProductService', () => {
     it('Should search products by title', async () => {
       const result = [{ product_id: '1', title: 'Test Product' }] as Product[];
 
-      jest.spyOn(databaseService.product, 'findMany').mockResolvedValue(result);
+      jest.spyOn(productRepository, 'searchByTitle').mockResolvedValue(result);
 
       expect(await service.search('Test')).toEqual(result);
     });
@@ -312,7 +296,7 @@ describe('ProductService', () => {
         return new NotFoundException(error);
       });
       jest
-        .spyOn(databaseService.product, 'findMany')
+        .spyOn(productRepository, 'searchByTitle')
         .mockRejectedValue(new NotFoundException('No products found'));
 
       await expect(service.search('Test')).rejects.toThrow(NotFoundException);
@@ -323,7 +307,7 @@ describe('ProductService', () => {
     it('Should find a product by id', async () => {
       const result = { product_id: '1', title: 'Test Product' } as Product;
 
-      jest.spyOn(databaseService.product, 'findUnique').mockResolvedValue(result);
+      jest.spyOn(productRepository, 'findUnique').mockResolvedValue(result);
 
       expect(await service.findOne('1')).toEqual(result);
     });
@@ -332,7 +316,7 @@ describe('ProductService', () => {
       mockErrorHandler.handle.mockImplementation((error) => {
         return new NotFoundException(error);
       });
-      jest.spyOn(databaseService.product, 'findUnique').mockResolvedValue(null);
+      jest.spyOn(productRepository, 'findUnique').mockResolvedValue(null);
 
       await expect(service.findOne('1')).rejects.toThrow(NotFoundException);
     });
@@ -341,11 +325,9 @@ describe('ProductService', () => {
       mockErrorHandler.handle.mockImplementation((error) => {
         return new InternalServerErrorException(error);
       });
-      jest
-        .spyOn(databaseService.product, 'findUnique')
-        .mockRejectedValue(
-          new InternalServerErrorException('Error finding product'),
-        );
+      jest.spyOn(productRepository, 'findUnique').mockRejectedValue(
+        new InternalServerErrorException('Error finding product'),
+      );
 
       await expect(service.findOne('1')).rejects.toThrow(
         InternalServerErrorException,
@@ -358,8 +340,8 @@ describe('ProductService', () => {
       const updateProductDto: UpdateProductDto = { title: 'Updated Product' };
       const result = { product_id: '1', ...updateProductDto } as Product;
 
-      jest.spyOn(databaseService.product, 'findUnique').mockResolvedValue(result);
-      jest.spyOn(databaseService.product, 'update').mockResolvedValue(result);
+      jest.spyOn(productRepository, 'findUnique').mockResolvedValue(result);
+      jest.spyOn(productRepository, 'update').mockResolvedValue(result);
 
       expect(await service.update('1', updateProductDto)).toEqual(
         `Product ${result.product_id} updated successfully`,
@@ -370,8 +352,8 @@ describe('ProductService', () => {
       const updateProductDto: UpdateProductDto = { title: 'Updated Product' };
       const result = { product_id: '1', ...updateProductDto } as Product;
 
-      jest.spyOn(databaseService.product, 'findUnique').mockResolvedValue(result);
-      jest.spyOn(databaseService.product, 'update').mockResolvedValue(result);
+      jest.spyOn(productRepository, 'findUnique').mockResolvedValue(result);
+      jest.spyOn(productRepository, 'update').mockResolvedValue(result);
       jest
         .spyOn(cacheService, 'invalidateCache')
         .mockResolvedValue(undefined);
@@ -382,7 +364,7 @@ describe('ProductService', () => {
     });
 
     it('Should handle empty data correctly in fetchAndCacheProducts', async () => {
-      jest.spyOn(databaseService.product, 'findMany').mockResolvedValue([]);
+      jest.spyOn(productRepository, 'findMany').mockResolvedValue([]);
 
       const setCacheSpy = jest
         .spyOn(cacheService, 'setCache')
@@ -420,9 +402,7 @@ describe('ProductService', () => {
     });
 
     it('Should handle null data correctly inside fetchAndCacheProducts', async () => {
-      jest
-        .spyOn(databaseService.product, 'findMany')
-        .mockResolvedValue(null as any);
+      jest.spyOn(productRepository, 'findMany').mockResolvedValue(null as any);
 
       const result = await (service as any).fetchAndCacheProducts(
         1,
@@ -436,7 +416,7 @@ describe('ProductService', () => {
     });
 
     it('Should use default perPage value if limit is not provided inside paginateData', async () => {
-      jest.spyOn(databaseService.product, 'findMany').mockResolvedValue([]);
+      jest.spyOn(productRepository, 'findMany').mockResolvedValue([]);
 
       const result = await (service as any).fetchAndCacheProducts(
         1,
@@ -454,7 +434,7 @@ describe('ProductService', () => {
         title: `Product ${i + 1}`,
       })) as Product[];
 
-      jest.spyOn(databaseService.product, 'findMany').mockResolvedValue(products);
+      jest.spyOn(productRepository, 'findMany').mockResolvedValue(products);
 
       const result = await (service as any).fetchAndCacheProducts(
         2,
@@ -472,7 +452,7 @@ describe('ProductService', () => {
         title: `Product ${i + 1}`,
       })) as Product[];
 
-      jest.spyOn(databaseService.product, 'findMany').mockResolvedValue(products);
+      jest.spyOn(productRepository, 'findMany').mockResolvedValue(products);
 
       const result = await (service as any).fetchAndCacheProducts(
         1,
@@ -490,7 +470,7 @@ describe('ProductService', () => {
         title: `Product ${i + 1}`,
       })) as Product[];
 
-      jest.spyOn(databaseService.product, 'findMany').mockResolvedValue(products);
+      jest.spyOn(productRepository, 'findMany').mockResolvedValue(products);
 
       const result = await (service as any).fetchAndCacheProducts(
         2,
@@ -507,11 +487,9 @@ describe('ProductService', () => {
       mockErrorHandler.handle.mockImplementation((error) => {
         return new InternalServerErrorException(error);
       });
-      jest
-        .spyOn(databaseService.product, 'update')
-        .mockRejectedValue(
-          new InternalServerErrorException('Error updating product'),
-        );
+      jest.spyOn(productRepository, 'update').mockRejectedValue(
+        new InternalServerErrorException('Error updating product'),
+      );
 
       await expect(service.update('1', updateProductDto)).rejects.toThrow(
         InternalServerErrorException,
@@ -522,8 +500,8 @@ describe('ProductService', () => {
   describe('remove', () => {
     it('Should delete a product and invalidate cache', async () => {
       const result = { product_id: '1', title: 'Test Product' } as Product;
-      jest.spyOn(databaseService.product, 'findUnique').mockResolvedValue(result);
-      jest.spyOn(databaseService.product, 'delete').mockResolvedValue(result);
+      jest.spyOn(productRepository, 'findUnique').mockResolvedValue(result);
+      jest.spyOn(productRepository, 'delete').mockResolvedValue(result);
       jest
         .spyOn(cacheService, 'invalidateCache')
         .mockResolvedValue(undefined);
@@ -538,11 +516,9 @@ describe('ProductService', () => {
       mockErrorHandler.handle.mockImplementation((error) => {
         return new InternalServerErrorException(error);
       });
-      jest
-        .spyOn(databaseService.product, 'delete')
-        .mockRejectedValue(
-          new InternalServerErrorException('Error deleting product'),
-        );
+      jest.spyOn(productRepository, 'delete').mockRejectedValue(
+        new InternalServerErrorException('Error deleting product'),
+      );
 
       await expect(service.remove('1')).rejects.toThrow(
         InternalServerErrorException,

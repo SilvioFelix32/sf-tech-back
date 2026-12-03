@@ -167,7 +167,11 @@ describe('SfTechUserService', () => {
         data: expect.objectContaining({
           first_name: createDto.first_name,
           email: createDto.email,
-          addresses: { create: [expect.objectContaining({ street: createDto.addresses![0].street })] },
+          addresses: {
+            create: [
+              expect.objectContaining({ street: createDto.addresses?.[0]?.street }),
+            ],
+          },
         }),
       });
     });

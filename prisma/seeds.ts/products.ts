@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import type { Prisma } from '../../src/infrastructure/database/prisma';
 import { faker } from '@faker-js/faker';
 
 export const monitorsSeed: Prisma.ProductCreateManyInput[] = [

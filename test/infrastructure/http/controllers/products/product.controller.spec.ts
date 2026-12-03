@@ -3,7 +3,6 @@ import { ProductService } from '../../../../../src/domain/services/products/prod
 import { ProductController } from '../../../../../src/infrastructure/http/controllers/products/product.controller';
 import { TestData } from '../../../../helpers/test-data';
 import { IHeaders } from '../../../../../src/infrastructure/types/IHeaders';
-import { BadRequestException } from '@nestjs/common';
 
 const mockProductService = {
   create: jest.fn(),
@@ -26,6 +25,7 @@ const dto = {
   discount: TestData.number(0, 100),
   highlighted: TestData.boolean(),
   active: TestData.boolean(),
+  stock: TestData.number(0, 100),
 };
 
 const headers = {
@@ -63,15 +63,17 @@ describe('ProductController', () => {
 
       await controller.create(headers, dtoWithoutBanner);
 
-      expect(productService.create).toHaveBeenCalledWith(headers.category_id, {
-        ...dtoWithoutBanner,
-        urlBanner: 'https://i.imgur.com/2HFGvvT.png',
-      });
+      expect(productService.create).toHaveBeenCalledWith(
+        headers.category_id,
+        dtoWithoutBanner,
+      );
     });
 
-    it('Should throw BadRequestException if company_id is missing', async () => {
-      expect(() => controller.create({} as IHeaders, dto)).toThrow(
-        BadRequestException,
+    it('Should pass undefined category_id to service when header is missing', async () => {
+      await controller.create({} as IHeaders, dto);
+      expect(productService.create).toHaveBeenCalledWith(
+        undefined,
+        dto,
       );
     });
   });
@@ -106,15 +108,9 @@ describe('ProductController', () => {
 
   describe('update', () => {
     it('Should update a product', async () => {
-      await controller.update(headers, dto.category_id, dto);
+      await controller.update(dto.category_id, dto);
 
       expect(productService.update).toHaveBeenCalledWith(dto.category_id, dto);
-    });
-
-    it('Should throw BadRequestException if company_id is missing', () => {
-      expect(() => controller.update({} as IHeaders, '1', {})).toThrow(
-        BadRequestException,
-      );
     });
   });
 

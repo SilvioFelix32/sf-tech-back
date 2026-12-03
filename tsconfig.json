@@ -1,7 +1,9 @@
 {
   "compilerOptions": {
     "rootDirs": ["src", "test"],
-    "baseUrl": "./",
+    "paths": {
+      "*": ["./*"]
+    },
     "sourceMap": true,
     "esModuleInterop": true,
     "skipLibCheck": true,

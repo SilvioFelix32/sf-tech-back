@@ -4,7 +4,9 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '../../../generated/prisma/client.js';
+import { buildPgPoolConfig } from '../../../infrastructure/database/pg-pool.js';
 import { Logger } from '../../../shared/logger/logger.service';
 
 @Injectable()
@@ -16,7 +18,8 @@ export class DatabaseService
   private readonly maxConnectionAttempts = 3;
 
   constructor(private readonly logger: Logger) {
-    super();
+    const adapter = new PrismaPg(buildPgPoolConfig());
+    super({ adapter });
   }
 
   async onModuleInit() {

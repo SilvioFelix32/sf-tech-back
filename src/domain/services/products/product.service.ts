@@ -1,39 +1,53 @@
-import { HttpException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, StockLevel } from '@prisma/client';
+import {
+  BadRequestException,
+  HttpException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma, StockLevel } from '../../../infrastructure/database/prisma.js';
 import { PaginatedResult } from 'prisma-pagination';
-import { DatabaseService } from '../database/database.service';
 import { Product } from '../../entities/products/product.entity';
+import { IProductResponse } from '../../contracts/products/product-response.contract';
 import { CreateProductDto } from '../../../application/dtos/products/create-product.dto';
 import { UpdateProductDto } from '../../../application/dtos/products/update-product.dto';
-import { IProductResponse } from '../../../infrastructure/types/product-response';
 import { ErrorHandler } from '../../../shared/errors/error-handler';
 import { IQueryPaginate } from '../../../shared/paginator/i-query-paginate';
 import { CacheService } from '../cache/cache.service';
 import { Logger } from '../../../shared/logger/logger.service';
+import { PRODUCT_REPOSITORY } from '../../../types/domain/interfaces/products/product-repository.interface';
+import type { IProductRepository } from '../../../types/domain/interfaces/products/product-repository.interface';
 
 @Injectable()
 export class ProductService {
   constructor(
     private readonly errorHandler: ErrorHandler,
-    private readonly databaseService: DatabaseService,
     private readonly cacheService: CacheService,
     private readonly logger: Logger,
+    @Inject(PRODUCT_REPOSITORY)
+    private readonly productRepository: IProductRepository,
   ) {}
 
-  async create(category_id: string, dto: CreateProductDto): Promise<string> {
+  async create(
+    category_id: string | undefined,
+    dto: CreateProductDto,
+  ): Promise<string> {
     try {
+      this.validateCategoryHeader(category_id);
       await this.validateCategory(category_id);
 
       const stock = dto.stock ?? 0;
       const stock_level = this.calculateStockLevel(stock);
+      const urlBanner = dto.urlBanner ?? 'https://i.imgur.com/2HFGvvT.png';
 
       const data: Prisma.ProductCreateInput = {
         ...dto,
         stock,
         stock_level,
+        urlBanner,
         product_category: { connect: { category_id } },
       };
-      const result = await this.databaseService.product.create({ data });
+      const result = await this.productRepository.create(data);
 
       await this.updateCache();
 
@@ -127,14 +141,7 @@ export class ProductService {
 
   async search(query: string): Promise<Product[]> {
     try {
-      const products = (await this.databaseService.product.findMany({
-        where: {
-          title: {
-            contains: query,
-            mode: 'insensitive',
-          },
-        },
-      })) as Product[];
+      const products = await this.productRepository.searchByTitle(query);
       this.logger.info(
         `ProductService.search() - Found ${products.length} products for query: ${query}`,
         { metadata: { query, count: products.length } },
@@ -179,10 +186,7 @@ export class ProductService {
         updateData.stock_level = this.calculateStockLevel(dto.stock);
       }
 
-      const result = await this.databaseService.product.update({
-        data: updateData,
-        where: { product_id },
-      });
+      const result = await this.productRepository.update(product_id, updateData);
       await this.updateCache();
 
       this.logger.info(
@@ -206,9 +210,7 @@ export class ProductService {
     await this.validateProduct(product_id);
 
     try {
-      const result = await this.databaseService.product.delete({
-        where: { product_id },
-      });
+      const result = await this.productRepository.delete(product_id);
       await this.updateCache();
 
       this.logger.info(
@@ -229,9 +231,7 @@ export class ProductService {
   }
 
   private async validateProduct(product_id: string): Promise<Product> {
-    const product = await this.databaseService.product.findUnique({
-      where: { product_id },
-    });
+    const product = await this.productRepository.findUnique(product_id);
 
     if (!product) {
       throw new NotFoundException('Product not found');
@@ -241,12 +241,17 @@ export class ProductService {
   }
 
   private async validateCategory(category_id: string): Promise<void> {
-    const category = await this.databaseService.productCategory.findUnique({
-      where: { category_id },
-    });
-
-    if (!category) {
+    const categoryExists = await this.productRepository.categoryExists(category_id);
+    if (!categoryExists) {
       throw new NotFoundException('Category not found');
+    }
+  }
+
+  private validateCategoryHeader(category_id: string | undefined): asserts category_id is string {
+    if (!category_id) {
+      throw new BadRequestException(
+        'A category_id must be informed to create a new product',
+      );
     }
   }
 
@@ -260,7 +265,11 @@ export class ProductService {
     return cachedData;
   }
 
-  private async setCache(key: string, data: any, ttl: number) {
+  private async setCache(
+    key: string,
+    data: PaginatedResult<Product> & { timestamp: number },
+    ttl: number,
+  ) {
     this.logger.info(
       `ProductService.setCache() - Setting cache for key: ${key}`,
       { metadata: { key, dataLength: data.data.length, ttl } },
@@ -275,7 +284,7 @@ export class ProductService {
     cacheExpiryTime: number,
   ): Promise<PaginatedResult<Product>> {
     try {
-      const products = await this.databaseService.product.findMany();
+      const products = await this.productRepository.findMany();
       const paginatedData: PaginatedResult<Product> = this.paginateData(
         products as Product[],
         page,
@@ -311,7 +320,7 @@ export class ProductService {
     cachedData: PaginatedResult<Product> & { timestamp: number },
   ): Promise<boolean> {
     try {
-      const dbCount = await this.databaseService.product.count();
+      const dbCount = await this.productRepository.count();
       const cacheCount = cachedData.meta.total;
 
       if (dbCount !== cacheCount) {

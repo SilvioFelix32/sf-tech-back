@@ -8,14 +8,13 @@ import {
   SwaggerModule,
   SwaggerCustomOptions,
 } from '@nestjs/swagger';
-import { GlobalExceptionFilter } from './application/exceptions/exceptions-filter';
 import { DatabaseService } from './domain/services/database/database.service';
+import { Logger } from './shared/logger/logger.service';
 
 const port = environment.APP_PORT;
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { cors: true });
-  app.useGlobalFilters(new GlobalExceptionFilter());
 
   app.useGlobalPipes(
     new ValidationPipe({
@@ -55,14 +54,19 @@ async function bootstrap() {
 
   // Configura shutdown hooks para fechar conexões adequadamente
   const databaseService = app.get(DatabaseService);
+  const logger = app.get(Logger);
   await databaseService.enableShutdownHooks(app);
 
   await app.listen(port);
-  console.info(`Application is running on: http://localhost:${port}`);
-  console.info(`Swagger UI is running on: http://localhost:${port}/api`);
-  console.info(
-    `Swagger JSON is available at: http://localhost:${port}/api-json`,
-  );
+  logger.info(`Main.bootstrap() - Application is running on localhost`, {
+    metadata: { url: `http://localhost:${port}` },
+  });
+  logger.info(`Main.bootstrap() - Swagger UI is available`, {
+    metadata: { url: `http://localhost:${port}/api` },
+  });
+  logger.info(`Main.bootstrap() - Swagger JSON is available`, {
+    metadata: { url: `http://localhost:${port}/api-json` },
+  });
 }
 
 bootstrap();

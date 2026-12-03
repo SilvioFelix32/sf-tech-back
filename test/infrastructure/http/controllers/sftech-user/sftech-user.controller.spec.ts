@@ -2,7 +2,10 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { SfTechUserController } from '../../../../../src/infrastructure/http/controllers/sftech-user/sftech-user.controller';
 import { SfTechUserService } from '../../../../../src/domain/services/sftech-user/sftech-user.service';
 import { TestData } from '../../../../helpers/test-data';
-import { CreateSfTechUserDto } from '../../../../../src/application/dtos/sftech-user/create-sftech-user.dto';
+import {
+  CreateSfTechUserDto,
+  Gender,
+} from '../../../../../src/application/dtos/sftech-user/create-sftech-user.dto';
 import { UpdateSfTechUserDto } from '../../../../../src/application/dtos/sftech-user/update-sftech-user.dto';
 import { SfTechUser } from '../../../../../src/domain/entities/sftech-user/sftech-user.entity';
 
@@ -20,12 +23,15 @@ const createUserDto: CreateSfTechUserDto = {
   cpf: '12345678901',
   cellphone: '11999999999',
   birthdate: '1990-01-01',
-  gender: 'Other',
+  gender: Gender.Other,
 };
 
+const userId = TestData.uuid();
+
 const user: SfTechUser = {
-  user_id: TestData.uuid(),
   ...createUserDto,
+  user_id: userId,
+  gender: Gender.Other,
   addresses: [],
   createdAt: new Date(),
   updatedAt: new Date(),

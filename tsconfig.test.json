@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "./.jest-dist"
+  },
+  "include": ["src/**/*", "test/**/*", "jest.setup.ts"],
+  "exclude": ["node_modules", "dist"]
+}

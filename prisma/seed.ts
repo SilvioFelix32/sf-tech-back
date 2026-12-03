@@ -1,7 +1,8 @@
-import { PrismaClient } from '@prisma/client';
+import 'dotenv/config';
+import { createPrismaClient } from '../src/infrastructure/database/create-prisma-client';
 import { companiesSeed } from './seeds.ts/companies';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 async function main() {
   console.log('🗑️  Limpando dados das tabelas do projeto...');
@@ -29,6 +30,6 @@ main()
     console.error('❌ Erro ao executar seed:', err);
     process.exit(1);
   })
-  .finally(() => {
-    prisma.$disconnect();
+  .finally(async () => {
+    await prisma.$disconnect();
   });

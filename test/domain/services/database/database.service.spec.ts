@@ -36,7 +36,7 @@ describe('DatabaseService', () => {
   });
 
   it('Should connect to the database successfully on the first attempt', async () => {
-    jest.spyOn(databaseService, '$connect').mockResolvedValueOnce();
+    jest.spyOn(databaseService, '$connect').mockResolvedValueOnce(undefined);
 
     await databaseService.onModuleInit();
 
@@ -54,7 +54,7 @@ describe('DatabaseService', () => {
     jest
       .spyOn(databaseService, '$connect')
       .mockRejectedValueOnce(new Error('First attempt failed'))
-      .mockResolvedValueOnce();
+      .mockResolvedValueOnce(undefined);
 
     await databaseService['connectWithRetry']();
 
@@ -84,7 +84,7 @@ describe('DatabaseService', () => {
     jest
       .spyOn(databaseService, '$connect')
       .mockRejectedValueOnce(new Error('First attempt failed'))
-      .mockResolvedValueOnce();
+      .mockResolvedValueOnce(undefined);
 
     await databaseService['connectWithRetry']();
 
@@ -106,7 +106,7 @@ describe('DatabaseService', () => {
   });
 
   it('Should disconnect on module destroy', async () => {
-    jest.spyOn(databaseService, '$disconnect').mockResolvedValueOnce();
+    jest.spyOn(databaseService, '$disconnect').mockResolvedValueOnce(undefined);
 
     await databaseService.onModuleDestroy();
 
@@ -118,7 +118,7 @@ describe('DatabaseService', () => {
       close: jest.fn().mockResolvedValue(undefined),
     };
 
-    jest.spyOn(databaseService, '$disconnect').mockResolvedValueOnce();
+    jest.spyOn(databaseService, '$disconnect').mockResolvedValueOnce(undefined);
 
     await databaseService.enableShutdownHooks(mockApp);
 

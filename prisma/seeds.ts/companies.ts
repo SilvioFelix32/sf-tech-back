@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import type { Prisma } from '../../src/infrastructure/database/prisma';
 import { productCategoriesSeed } from './category';
 
 export const companiesSeed: Prisma.CompanyCreateInput[] = [

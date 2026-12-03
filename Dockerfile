@@ -1,5 +1,5 @@
 # Remember to change this if you change the node version in package.json
-FROM node:22
+FROM node:24.23.0-bookworm-slim
 
 EXPOSE 3003
 

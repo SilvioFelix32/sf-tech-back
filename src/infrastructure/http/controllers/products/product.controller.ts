@@ -1,22 +1,21 @@
 import {
-  Controller,
-  Get,
-  Post,
   Body,
-  Patch,
-  Param,
+  Controller,
   Delete,
+  Get,
   Headers,
-  BadRequestException,
+  Param,
+  Patch,
+  Post,
   Query,
 } from '@nestjs/common';
-import { IsPublic } from 'src/infrastructure/security/auth/decorators/is-public.decorator';
-import type { IHeaders } from '../../../types/IHeaders';
-import { ProductService } from '../../../../domain/services/products/product.service';
-import { Product } from '../../../../domain/entities/products/product.entity';
 import { CreateProductDto } from '../../../../application/dtos/products/create-product.dto';
 import { UpdateProductDto } from '../../../../application/dtos/products/update-product.dto';
+import { Product } from '../../../../domain/entities/products/product.entity';
+import { ProductService } from '../../../../domain/services/products/product.service';
 import type { IQueryPaginate } from '../../../../shared/paginator/i-query-paginate';
+import { IsPublic } from 'src/infrastructure/security/auth/decorators/is-public.decorator';
+import type { IHeaders } from '../../../types/IHeaders';
 
 @Controller('products')
 export class ProductController {
@@ -24,13 +23,7 @@ export class ProductController {
 
   @Post()
   create(@Headers() header: IHeaders, @Body() dto: CreateProductDto) {
-    const { category_id } = header;
-    this.validateHeaders(header);
-
-    return this.productService.create(category_id, {
-      ...dto,
-      urlBanner: dto.urlBanner ?? 'https://i.imgur.com/2HFGvvT.png',
-    });
+    return this.productService.create(header.category_id, dto);
   }
 
   @Get()
@@ -53,27 +46,12 @@ export class ProductController {
 
   @Patch(':id')
   @IsPublic()
-  update(
-    @Headers() header: IHeaders,
-    @Param('id') product_id: string,
-    @Body() dto: UpdateProductDto,
-  ) {
-    this.validateHeaders(header);
-
+  update(@Param('id') product_id: string, @Body() dto: UpdateProductDto) {
     return this.productService.update(product_id, dto);
   }
 
   @Delete(':id')
   remove(@Param('id') product_id: string) {
     return this.productService.remove(product_id);
-  }
-
-  private validateHeaders(header: IHeaders) {
-    if (!header.category_id) {
-      console.error('A category_id must be informed to create a new product');
-      throw new BadRequestException(
-        'A category_id must be informed to create a new product',
-      );
-    }
   }
 }

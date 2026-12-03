@@ -4,11 +4,16 @@ import {
   ArgumentsHost,
   HttpException,
   HttpStatus,
+  Injectable,
 } from '@nestjs/common';
 import { Response } from 'express';
+import { Logger } from '../../shared/logger/logger.service';
 
 @Catch()
+@Injectable()
 export class GlobalExceptionFilter implements ExceptionFilter {
+  constructor(private readonly logger: Logger) {}
+
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
@@ -26,13 +31,20 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         message,
       };
 
-      console.error('GlobalExceptionFilter.catch()', errorBody);
+      this.logger.error(`GlobalExceptionFilter.catch() - HttpException captured`, {
+        error:
+          exception instanceof Error ? exception : new Error(String(exception)),
+        metadata: errorBody,
+      });
       return response.status(status).json(errorBody);
     }
 
-    console.error(
-      'GlobalExceptionFilter.catch() - Unhandled exception:',
-      exception,
+    this.logger.error(
+      `GlobalExceptionFilter.catch() - Unhandled exception captured`,
+      {
+        error:
+          exception instanceof Error ? exception : new Error(String(exception)),
+      },
     );
 
     return response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({

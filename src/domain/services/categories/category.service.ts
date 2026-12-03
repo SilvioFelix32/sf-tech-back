@@ -1,31 +1,33 @@
 import {
   HttpException,
+  Inject,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../../../infrastructure/database/prisma.js';
 import { PaginatedResult } from 'prisma-pagination';
 import { Category } from '../../entities/categories/category.entity';
+import { ICategoryResponse } from '../../contracts/categories/category-response.contract';
 import { CreateCategoryDto } from '../../../application/dtos/categories/create-category.dto';
 import { UpdateCategoryDto } from '../../../application/dtos/categories/update-category.dto';
-import {
-  categoryResponse,
-  ICategoryResponse,
-} from '../../../infrastructure/types/category-response';
 import { ErrorHandler } from '../../../shared/errors/error-handler';
 import { IQueryPaginate } from '../../../shared/paginator/i-query-paginate';
 import { CacheService } from '../cache/cache.service';
-import { DatabaseService } from '../database/database.service';
 import { Logger } from '../../../shared/logger/logger.service';
+import {
+  CATEGORY_REPOSITORY,
+} from '../../../types/domain/interfaces/categories/category-repository.interface';
+import type { ICategoryRepository } from '../../../types/domain/interfaces/categories/category-repository.interface';
 
 @Injectable()
 export class CategoryService {
   constructor(
     private readonly errorHandler: ErrorHandler,
-    private readonly databaseService: DatabaseService,
     private readonly cacheService: CacheService,
     private readonly logger: Logger,
+    @Inject(CATEGORY_REPOSITORY)
+    private readonly categoryRepository: ICategoryRepository,
   ) {}
 
   async create(company_id: string, dto: CreateCategoryDto): Promise<string> {
@@ -35,9 +37,7 @@ export class CategoryService {
         company: { connect: { company_id } },
       };
 
-      const result = await this.databaseService.productCategory.create({
-        data,
-      });
+      const result = await this.categoryRepository.create(data);
       await this.updateCache();
 
       this.logger.info(
@@ -133,12 +133,9 @@ export class CategoryService {
     try {
       await this.validateCategory(category_id);
 
-      const category = (await this.databaseService.productCategory.findUnique({
-        where: {
-          category_id,
-        },
-        select: categoryResponse,
-      })) as Category;
+      const category = (await this.categoryRepository.findUnique(
+        category_id,
+      )) as Category;
 
       this.logger.info(
         `CategoryService.findOne() - Category ${category_id} retrieved successfully`,
@@ -160,13 +157,8 @@ export class CategoryService {
   async update(category_id: string, dto: UpdateCategoryDto): Promise<string> {
     try {
       await this.validateCategory(category_id);
-      const response = await this.databaseService.productCategory.update({
-        data: {
-          ...dto,
-        },
-        where: {
-          category_id,
-        },
+      const response = await this.categoryRepository.update(category_id, {
+        ...dto,
       });
 
       await this.updateCache();
@@ -192,11 +184,7 @@ export class CategoryService {
     try {
       await this.validateCategory(category_id);
 
-      const response = await this.databaseService.productCategory.delete({
-        where: {
-          category_id,
-        },
-      });
+      const response = await this.categoryRepository.delete(category_id);
       await this.updateCache();
 
       this.logger.info(
@@ -217,11 +205,7 @@ export class CategoryService {
   }
 
   private async validateCategory(category_id: string) {
-    const productExists = await this.databaseService.productCategory.findUnique(
-      {
-        where: { category_id },
-      },
-    );
+    const productExists = await this.categoryRepository.findUnique(category_id);
 
     if (!productExists) {
       throw new NotFoundException('Category of products not found');
@@ -238,7 +222,11 @@ export class CategoryService {
     return cachedData;
   }
 
-  private async setCache(key: string, data: any, ttl: number) {
+  private async setCache(
+    key: string,
+    data: PaginatedResult<Category> & { timestamp: number },
+    ttl: number,
+  ) {
     this.logger.info(
       `CategoryService.setCache() - Setting cache for key: ${key}`,
       { metadata: { key, dataLength: data.data.length, ttl } },
@@ -253,9 +241,7 @@ export class CategoryService {
     cacheExpiryTime: number,
   ): Promise<PaginatedResult<Category>> {
     try {
-      const categories = await this.databaseService.productCategory.findMany({
-        select: categoryResponse,
-      });
+      const categories = await this.categoryRepository.findMany();
 
       const paginatedData: PaginatedResult<Category> = this.paginateData(
         categories as Category[],
@@ -291,7 +277,7 @@ export class CategoryService {
     cachedData: PaginatedResult<Category> & { timestamp: number },
   ): Promise<boolean> {
     try {
-      const dbCount = await this.databaseService.productCategory.count();
+      const dbCount = await this.categoryRepository.count();
       const cacheCount = cachedData.meta.total;
 
       if (dbCount !== cacheCount) {

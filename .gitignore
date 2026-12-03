@@ -1,7 +1,9 @@
 # compiled output
 dist
+src/generated
 node_modules
 .env
+.jest-dist
 mongo-data
 redis-data
 postgresql-data

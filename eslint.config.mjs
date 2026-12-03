@@ -1,6 +1,7 @@
 import globals from "globals";
 import pluginJs from "@eslint/js";
-import tseslint from "typescript-eslint";
+import tsParser from "@typescript-eslint/parser";
+import tsPlugin from "@typescript-eslint/eslint-plugin";
 
 /**
  * @see https://eslint.org/docs/latest/use/configure/
@@ -9,15 +10,26 @@ import tseslint from "typescript-eslint";
  */
 const config = [
     {
+        ignores: ["src/generated/**"],
+    },
+    {
         files: ["**/*.{js,mjs,cjs,ts}"],
     },
     {
         languageOptions: {
-            globals: globals.node
+            globals: globals.node,
+            parser: tsParser,
         }
     },
     pluginJs.configs.recommended,
-    ...tseslint.configs.recommended,
+    {
+        plugins: {
+            "@typescript-eslint": tsPlugin,
+        },
+        rules: {
+            ...tsPlugin.configs.recommended.rules,
+        },
+    },
     {
         rules: {
             "@typescript-eslint/no-empty-object-type": "off",
