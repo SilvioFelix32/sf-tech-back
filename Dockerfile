@@ -5,11 +5,11 @@ EXPOSE 3003
 
 WORKDIR /usr/src
 
-COPY "package.json" "yarn.lock" ./
-RUN yarn cache clean --force
+COPY "package.json" "yarn.lock" prisma.config.ts ./
+COPY prisma ./prisma
+RUN yarn install --frozen-lockfile
 COPY . .
 
-RUN yarn
-RUN yarn build || echo "DOCKERFILE - Yarn Build failed, please check your build configuration."
+RUN npx prisma generate && yarn build
 
 CMD ["node", "dist/main.js"]
